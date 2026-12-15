@@ -67,20 +67,23 @@ def _build_primorial():
 
 
 def _is_prime(n):
-    """Deterministic Miller-Rabin; caller guarantees n > 2809, odd,
-    and free of prime factors <= 3000 (so every base below is < n
-    and coprime to n)."""
-    # Smallest strong pseudoprimes to the first k prime bases set
-    # these thresholds: 1373653 (2,3), 25326001 (2,3,5),
-    # 3215031751 (2,3,5,7), 2152302898747 (2,3,5,7,11).
-    if n < 1373653:
-        bases = (2, 3)
-    elif n < 25326001:
-        bases = (2, 3, 5)
-    elif n < 3215031751:
-        bases = (2, 3, 5, 7)
+    """Deterministic Miller-Rabin; caller guarantees n >= 3001**2,
+    odd, and free of prime factors <= 3000 (so every base below
+    is < n and coprime to n)."""
+    # Deterministic base sets by size (Jaeschke; Sorenson &
+    # Webster).  The caller has already handled n < 3001**2, so
+    # every base here is < n and coprime to n.  Bases (2, 7, 61)
+    # decide every n < 2**32 with three rounds instead of five;
+    # the smallest strong pseudoprimes to the first k prime bases
+    # set the next thresholds: 2152302898747 (2,3,5,7,11) and
+    # 3474749660383 (2,3,5,7,11,13), the latter saving one round
+    # over the seven Sinclair bases in its band.
+    if n < 4294967296:
+        bases = (2, 7, 61)
     elif n < 2152302898747:
         bases = (2, 3, 5, 7, 11)
+    elif n < 3474749660383:
+        bases = (2, 3, 5, 7, 11, 13)
     else:
         bases = _BASES_64
     d = n - 1
@@ -215,6 +218,14 @@ def _factor(n):
                 continue
             stack.append(g)
             stack.append(m // g)
+            continue
+        if m < 9006001:
+            # gcd(m, primorial) == 1, so m has no prime factor
+            # <= 3000; a composite m would have one <= sqrt(m),
+            # hence m < 3001**2 is prime.  This skips the square
+            # and cube checks and Miller-Rabin for mid-sized
+            # primes and cofactors.
+            out.append(m)
             continue
         r = isqrt(m)
         if r * r == m:
